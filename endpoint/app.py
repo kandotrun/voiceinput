@@ -21,7 +21,6 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
-import torch
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 
 BASE = Path(__file__).resolve().parent
@@ -85,6 +84,7 @@ _lock = threading.Lock()
 
 def _load_model():
     try:
+        import torch
         from qwen_asr import Qwen3ASRModel
 
         try:
