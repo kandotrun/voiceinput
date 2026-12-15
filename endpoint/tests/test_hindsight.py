@@ -57,6 +57,19 @@ class RecallTests(unittest.TestCase):
         self.assertNotIn('context', c.health())
         self.assertNotIn('terms', c.health())
 
+    def test_recall_skips_plain_text_before_json_results(self):
+        client = self.client()
+        client._session = 'fixture'
+        reply = {'content': [
+            {'type': 'text', 'text': 'Found one result'},
+            {'type': 'text', 'text': json.dumps({'results': [{'text': 'ExampleTerm'}]})},
+        ]}
+        with patch.object(client, '_rpc', return_value=reply):
+            result = client.recall('example')
+        self.assertEqual(result['status'], 'ok')
+        self.assertEqual(result['context'], '- ExampleTerm')
+        self.assertEqual(result['facts_count'], 1)
+
     def test_empty_and_bad_responses(self):
         for payload, status in [({'results': []}, 'empty'), ({'unexpected': True}, 'unavailable')]:
             c = self.client(); c._session = 'fixture'

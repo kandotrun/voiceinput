@@ -194,8 +194,11 @@ class RecallClient:
         if not isinstance(payload, dict) or 'results' not in payload:
             payload = None
             for block in tool.get('content', []):
-                if block.get('type') == 'text':
-                    parsed = json.loads(block['text'])
+                if isinstance(block, dict) and block.get('type') == 'text' and isinstance(block.get('text'), str):
+                    try:
+                        parsed = json.loads(block['text'])
+                    except json.JSONDecodeError:
+                        continue
                     if isinstance(parsed, dict) and 'results' in parsed:
                         payload = parsed
                         break
