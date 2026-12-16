@@ -41,6 +41,11 @@ class CacheTests(unittest.TestCase):
         self.assertEqual(self.cache.path.stat().st_mode & 0o777, 0o600)
         self.assertNotIn(FACT, self.cache.path.read_text())
 
+    def test_mixed_case_duplicates_keep_the_first_spelling_and_reading(self):
+        alternate = dict(MAPBOX, name='MAPBOX', reading='マップ')
+        entries = self.cache._validate([MAPBOX, alternate], evidence='Mapbox MAPBOX')
+        self.assertEqual(entries, [MAPBOX])
+
     def test_failures_preserve_good_cache_bytes_and_timestamp(self):
         self.assertTrue(self.generation([ENTRY, MAPBOX]))
         good = self.cache.path.read_bytes()
