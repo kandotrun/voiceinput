@@ -14,6 +14,8 @@ DEFAULT_URL = 'https://kans-water-server.siren-deneb.ts.net/mcp/kan-memory-v2/'
 
 
 def bounded_number(value, default, lower, upper):
+    if isinstance(value, bool):
+        return default
     try:
         number = float(value)
         if not lower <= number <= upper:
@@ -132,6 +134,8 @@ class RecallClient:
             from urllib.parse import urlsplit
             u = urlsplit(self.url)
             if not (u.scheme == 'https' and u.hostname and u.hostname.endswith('.ts.net')
+                    and len(u.hostname) > len('.ts.net') and not u.hostname.startswith('.')
+                    and u.port in (None, 443)
                     and u.path == '/mcp/kan-memory-v2/' and not u.query and not u.fragment
                     and not u.username and not u.password):
                 raise ValueError('tailnet bank route required')
@@ -158,6 +162,7 @@ class RecallClient:
             if 'text/event-stream' in response.headers.get('Content-Type', ''):
                 data_lines = []
                 count = 0
+                message = None
                 for line in response:
                     count += len(line)
                     if count > 256000 or time.monotonic() >= deadline:
@@ -166,17 +171,22 @@ class RecallClient:
                     if line.startswith('data:'):
                         data_lines.append(line[5:].lstrip())
                     elif not line and data_lines:
-                        message = json.loads('\n'.join(data_lines)); data_lines = []
-                        if message.get('id') == request_id:
+                        candidate = json.loads('\n'.join(data_lines)); data_lines = []
+                        if isinstance(candidate, dict) and candidate.get('id') == request_id:
+                            message = candidate
                             break
-                else:
+                if message is None and data_lines:
+                    candidate = json.loads('\n'.join(data_lines))
+                    if isinstance(candidate, dict) and candidate.get('id') == request_id:
+                        message = candidate
+                if message is None:
                     raise ValueError('missing MCP response')
             else:
                 body = response.read(256001)
                 if len(body) > 256000:
                     raise ValueError('oversize MCP response')
                 message = json.loads(body)
-            if message.get('error') or message.get('id') != request_id:
+            if not isinstance(message, dict) or message.get('error') or message.get('id') != request_id:
                 raise ValueError('MCP error')
             return message['result']
 
