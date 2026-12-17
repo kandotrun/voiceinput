@@ -45,6 +45,15 @@ class HindsightContextUnitTests(unittest.TestCase):
             with self.subTest(url=bad_url), self.assertRaises(ValueError):
                 client._rpc('initialize', {}, 1e18, 1)
 
+        ok_client = RecallClient({
+            'HINDSIGHT_ENABLED': 'true',
+            'HINDSIGHT_MCP_URL': 'https://host.ts.net:443/mcp/kan-memory-v2/',
+        })
+        frame = json.dumps({'jsonrpc': '2.0', 'id': 1, 'result': {'ok': True}}).encode()
+        resp = _StreamResponse([], content_type='application/json', body=frame)
+        with patch('urllib.request.OpenerDirector.open', return_value=resp):
+            self.assertEqual(ok_client._rpc('initialize', {}, 1e18, 1), {'ok': True})
+
     def test_rpc_sse_flushes_final_event_at_eof_without_trailing_blank_line(self):
         client = RecallClient({'HINDSIGHT_ENABLED': 'true'})
         frame = json.dumps({'jsonrpc': '2.0', 'id': 1, 'result': {'protocolVersion': '2024-11-05'}}).encode()

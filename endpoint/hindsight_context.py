@@ -135,7 +135,7 @@ class RecallClient:
             u = urlsplit(self.url)
             if not (u.scheme == 'https' and u.hostname and u.hostname.endswith('.ts.net')
                     and len(u.hostname) > len('.ts.net') and not u.hostname.startswith('.')
-                    and u.port is None
+                    and u.port in (None, 443)
                     and u.path == '/mcp/kan-memory-v2/' and not u.query and not u.fragment
                     and not u.username and not u.password):
                 raise ValueError('tailnet bank route required')
