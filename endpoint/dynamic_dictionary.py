@@ -75,7 +75,7 @@ class DynamicDictionary:
         for item in entries:
             if not isinstance(item, dict): continue
             name, reading, kind = item.get('name'), item.get('reading'), item.get('kind')
-            if not isinstance(name, str) or not isinstance(reading, str) or kind not in KINDS: continue
+            if not isinstance(name, str) or not isinstance(reading, str) or not isinstance(kind, str) or kind not in KINDS: continue
             name, reading = name.strip(), unicodedata.normalize('NFKC', reading.strip())
             reading = ''.join(chr(ord(c) + 0x60) if 'ぁ' <= c <= 'ゖ' else c for c in reading)
             if not 2 <= len(name) <= 40 or name.casefold() in seen or name in GENERIC: continue
