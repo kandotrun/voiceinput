@@ -28,6 +28,11 @@ class CacheTests(unittest.TestCase):
              patch.object(self.cache, '_extract', return_value=extracted):
             return self.cache.refresh()
 
+    def test_invalid_kind_does_not_discard_valid_neighbors(self):
+        entries = [dict(ENTRY, kind=[]), MAPBOX, dict(ENTRY, kind={}), ENTRY]
+        self.assertTrue(self.generation(entries))
+        self.assertEqual(json.loads(self.cache.path.read_text())["entries"], [MAPBOX, ENTRY])
+
     def test_grounding_generic_static_and_duplicate_filters(self):
         entries = [ENTRY, MAPBOX, ENTRY,
             {'name': '画面', 'reading': 'ガメン', 'kind': 'project'},
