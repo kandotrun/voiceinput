@@ -75,6 +75,20 @@ class CacheTests(unittest.TestCase):
             self.assertFalse(self.generation([ENTRY, MAPBOX]))
         self.assertEqual(self.cache.path.read_bytes(), good)
 
+    def test_fsync_failure_cleans_up_and_allows_a_retry(self):
+        self.assertTrue(self.generation([ENTRY]))
+        original = self.cache.path.read_bytes()
+        with patch('dynamic_dictionary.os.fsync', side_effect=OSError):
+            self.assertFalse(self.generation([MAPBOX]))
+        self.assertEqual(self.cache.path.read_bytes(), original)
+        self.assertEqual(list(self.cache.path.parent.glob('.dynamic_terms-*')), [])
+        self.assertEqual(self.cache.health()['last_error'], 'save')
+        self.assertEqual(self.cache.readings_for(['羅針盤', 'Mapbox']), {'羅針盤': ENTRY['reading']})
+
+        self.assertTrue(self.generation([MAPBOX]))
+        self.assertIsNone(self.cache.health()['last_error'])
+        self.assertEqual(json.loads(self.cache.path.read_text())['entries'], [MAPBOX])
+
     def test_restart_load_and_local_candidate_selection(self):
         self.assertTrue(self.generation([ENTRY, MAPBOX]))
         loaded = DynamicDictionary(self.base, {'HINDSIGHT_ENABLED':'true'}, ['edgeya'], '', '')
