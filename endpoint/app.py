@@ -241,13 +241,17 @@ FILLER_PATTERNS = [
     # segment start: filler + pause punctuation
     re.compile(r"^" + _FILLER_CORE + r"[、,]\s*"),
     # segment start: long-vowel forms are filler even without punctuation
-    re.compile(r"^(?:あのー|そのー|えー)[、,]?\s*"),
+    re.compile(r"^(?:あのー|そのー|えーと|えー)[、,]?\s*"),
     # segment start: まあ only with punctuation (まあいいか is content)
     re.compile(r"^まあ[、,]\s*"),
     # mid segment: 、filler、 -> 、
-    re.compile(r"([、。])" + _FILLER_CORE + r"[、,]"),
-    # mid segment: filler at a clause start after 。
-    re.compile(r"(。)" + _FILLER_CORE + r"[、,]?\s*"),
+    re.compile(r"(、)" + _FILLER_CORE + r"[、,]"),
+    # mid segment: filler + pause punctuation at a clause start after 。
+    re.compile(r"(。)" + _FILLER_CORE + r"[、,]\s*"),
+    # mid segment: long-vowel forms after 。 are filler even without punctuation
+    re.compile(r"(。)(?:あのー|そのー|えーと|えー)[、,]?\s*"),
+    # mid segment: まあ after 。 only with punctuation (まあいいか is content)
+    re.compile(r"(。)まあ[、,]\s*"),
 ]
 
 

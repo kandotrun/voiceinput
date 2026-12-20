@@ -28,9 +28,38 @@ class FillerTests(unittest.TestCase):
             self.strip("えっと、GitLabの件です。あのー、明日までに対応します。"),
             "GitLabの件です。明日までに対応します。",
         )
+        self.assertEqual(
+            self.strip("会議が終わりました。あの、明日の予定を確認します。"),
+            "会議が終わりました。明日の予定を確認します。",
+        )
+        self.assertEqual(
+            self.strip("会議が終わりました。あのー明日の予定を確認します。"),
+            "会議が終わりました。明日の予定を確認します。",
+        )
+        self.assertEqual(
+            self.strip("会議が終わりました。えー明日の予定を確認します。"),
+            "会議が終わりました。明日の予定を確認します。",
+        )
+        self.assertEqual(
+            self.strip("えーと明日の予定です。えーと確認します。"),
+            "明日の予定です。確認します。",
+        )
+        self.assertEqual(
+            self.strip("会議が終わりました。まあ、とりあえず進めましょう。"),
+            "会議が終わりました。とりあえず進めましょう。",
+        )
 
     def test_keeps_demonstratives_and_content(self):
-        for text in ("あの日は雨でした。", "あの件は後で確認します。", "その件は重要です。", "まあいいか、次に行こう。"):
+        for text in (
+            "あの日は雨でした。",
+            "あの件は後で確認します。",
+            "その件は重要です。",
+            "まあいいか、次に行こう。",
+            "昨日の話です。あの件は後で確認します。",
+            "昨日の話です。あの日は雨でした。",
+            "昨日の話です。あの人にも連絡します。",
+            "昨日の話です。まあいいか、次に行こう。",
+        ):
             self.assertEqual(self.strip(text), text)
 
 
