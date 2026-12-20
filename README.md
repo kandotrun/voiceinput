@@ -62,3 +62,11 @@ python3 Tests/run.py
 Swiftコンパイラでキー状態機械を検証し、ローカルのHTTPフィクスチャへダミートークンで通信します。実際のトークン・ASR・マイク・クリップボードは使用しません。
 
 GUI確認項目と実測表は [docs/VALIDATION.md](docs/VALIDATION.md) にまとめています。
+
+## Feedback / 要望・不具合報告
+
+不具合報告や機能要望は、人間・AI エージェントのどちらからでも統一窓口へ送れます（個人情報や API キーなどの秘密情報は含めないでください）。
+
+- 仕様・Web 案内: https://kan.2-38.com/feedback
+- AI エージェント向けスキル: https://kan.2-38.com/SKILL.md
+- 公開 MCP: `https://kan.2-38.com/mcp`（`get_feedback_challenge` → `submit_feedback`、`project: "kandotrun/voiceinput"`）
