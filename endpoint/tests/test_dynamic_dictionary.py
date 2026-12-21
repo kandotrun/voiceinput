@@ -131,6 +131,20 @@ class CacheTests(unittest.TestCase):
         entries = self.cache._validate([{'name':'羅針盤','reading':'らしんばん','kind':'company'}], evidence='会社の羅針盤')
         self.assertEqual(entries[0]['reading'], 'ラシンバン')
 
+    def test_separator_only_and_non_kana_readings_are_rejected_and_never_match_all(self):
+        bad_entries = [
+            {'name': 'Acme', 'reading': '・・', 'kind': 'company'},
+            {'name': 'Beta', 'reading': '・ ・', 'kind': 'project'},
+            {'name': 'Gamma', 'reading': 'ーー', 'kind': 'product'},
+            {'name': 'Delta', 'reading': '・ア・', 'kind': 'company'},
+        ]
+        entries = self.cache._validate(bad_entries + [ENTRY])
+        self.assertEqual(entries, [ENTRY])
+        # Defense in depth: even if a degenerate reading exists in memory, select() never matches empty strings.
+        self.cache._entries = [{'name': 'Acme', 'reading': '・・', 'kind': 'company'}, ENTRY]
+        self.assertEqual(self.cache.select('今日は天気がいいです。'), [])
+        self.assertEqual(self.cache.select('ラジン版の森川さんに連絡しておいて。'), ['羅針盤'])
+
     def test_thousand_term_cap(self):
         entries = [{'name': f'案件{i:04d}', 'reading': 'アンケン', 'kind': 'project'} for i in range(1100)]
         self.assertEqual(self.cache.limit, 1000)

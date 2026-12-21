@@ -82,6 +82,8 @@ class DynamicDictionary:
             if not re.fullmatch(r'[一-龥々ぁ-んァ-ヶーA-Za-z0-9_.+・＆& -]+', name): continue
             if re.search(r'(?:してください|している|である|だった|のため|という|について|さん$|氏$)', name): continue
             if not re.fullmatch(r'[ァ-ヶー・ ]{2,64}', reading): continue
+            compact_reading = reading.replace(' ', '').replace('・', '')
+            if len(compact_reading) < 2 or not re.search(r'[ァ-ヶ]', compact_reading): continue
             if evidence is not None and name not in evidence: continue
             seen.add(name.casefold())
             accepted.append({'name': name, 'reading': reading, 'kind': kind})
@@ -117,6 +119,8 @@ class DynamicDictionary:
             name, reading = entry['name'], phonetic(entry['reading']).replace(' ', '').replace('・', '')
             if name.casefold() in text.casefold():
                 score = 2.0
+            elif not reading:
+                score = 0.0
             else:
                 score = 0.0
                 for chunk in kana:
@@ -130,7 +134,7 @@ class DynamicDictionary:
                         matcher = SequenceMatcher(None, reading, window, autojunk=False)
                         if matcher.quick_ratio() >= .4:
                             score = max(score, matcher.ratio())
-            if score < 2 and kana and normalized.startswith(kana[0]) and len(kana[0]) >= 3:
+            if score < 2 and reading and kana and normalized.startswith(kana[0]) and len(kana[0]) >= 3:
                 prefix_score = SequenceMatcher(None, reading, kana[0], autojunk=False).ratio()
                 if prefix_score >= .4:
                     score = max(score, min(1.0, prefix_score + .25))
