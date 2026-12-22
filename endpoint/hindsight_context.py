@@ -11,6 +11,7 @@ import urllib.request
 from functools import lru_cache
 
 DEFAULT_URL = 'https://kans-water-server.siren-deneb.ts.net/mcp/kan-memory-v2/'
+MAX_MCP_RESPONSE_BYTES = 256000
 
 
 def bounded_number(value, default, lower, upper):
@@ -177,9 +178,17 @@ class RecallClient:
                 data_lines = []
                 count = 0
                 message = None
-                for line in response:
+                while True:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError()
+                    remaining_bytes = MAX_MCP_RESPONSE_BYTES - count
+                    line = response.readline(remaining_bytes + 1)
+                    if not line:
+                        break
                     count += len(line)
-                    if count > 256000 or time.monotonic() >= deadline:
+                    if count > MAX_MCP_RESPONSE_BYTES:
+                        raise ValueError('oversize MCP response')
+                    if time.monotonic() >= deadline:
                         raise TimeoutError()
                     line = line.decode('utf-8').rstrip('\r\n')
                     if line.startswith('data:'):
@@ -196,8 +205,8 @@ class RecallClient:
                 if message is None:
                     raise ValueError('missing MCP response')
             else:
-                body = response.read(256001)
-                if len(body) > 256000:
+                body = response.read(MAX_MCP_RESPONSE_BYTES + 1)
+                if len(body) > MAX_MCP_RESPONSE_BYTES:
                     raise ValueError('oversize MCP response')
                 message = json.loads(body)
             if (not _matches_request_id(message, request_id)
