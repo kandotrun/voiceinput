@@ -80,6 +80,56 @@ class HindsightContextUnitTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 client._rpc('tools/call', {}, 1e18, 2)
 
+    def test_rpc_sse_skips_non_json_events_and_matches_content_type_case_insensitively(self):
+        client = RecallClient({'HINDSIGHT_ENABLED': 'true'})
+        target = json.dumps({'jsonrpc': '2.0', 'id': 1, 'result': {'protocolVersion': '2024-11-05'}}).encode()
+        resp = _StreamResponse([
+            b'event: endpoint\n',
+            b'data: /mcp/messages\n',
+            b'\n',
+            b'data: ping\n',
+            b'\n',
+            b'data: ' + target + b'\n',
+            b'\n',
+        ], content_type='Text/Event-Stream; charset=utf-8')
+        with patch('urllib.request.OpenerDirector.open', return_value=resp):
+            result = client._rpc('initialize', {}, 1e18, 1)
+        self.assertEqual(result, {'protocolVersion': '2024-11-05'})
+
+    def test_rpc_rejects_boolean_id_and_missing_or_non_object_result(self):
+        client = RecallClient({'HINDSIGHT_ENABLED': 'true'})
+        for payload in (
+            {'jsonrpc': '2.0', 'id': True, 'result': {'ok': True}},
+            {'jsonrpc': '2.0', 'id': 1, 'result': None},
+            {'jsonrpc': '2.0', 'id': 1, 'result': ['not-a-dict']},
+            {'jsonrpc': '2.0', 'id': 1},
+        ):
+            with self.subTest(payload=payload):
+                resp = _StreamResponse([], content_type='application/json', body=json.dumps(payload).encode())
+                with patch('urllib.request.OpenerDirector.open', return_value=resp):
+                    with self.assertRaises(ValueError):
+                        client._rpc('initialize', {}, 1e18, 1)
+
+    def test_fetch_handles_non_list_content_and_non_string_protocol_version(self):
+        client = RecallClient({'HINDSIGHT_ENABLED': 'true'})
+        client._session = 'fixture'
+        for bad_tool in ({'content': None}, {'content': 'not-a-list'}):
+            with self.subTest(bad_tool=bad_tool):
+                with patch.object(client, '_rpc', return_value=bad_tool):
+                    with self.assertRaises(ValueError):
+                        client._fetch('query', 1e18)
+
+        client2 = RecallClient({'HINDSIGHT_ENABLED': 'true'})
+        def fake_rpc(method, params, deadline, request_id=1):
+            if method == 'initialize':
+                return {'protocolVersion': None}
+            if method == 'notifications/initialized':
+                return {}
+            return {'structuredContent': {'results': []}}
+        with patch.object(client2, '_rpc', side_effect=fake_rpc):
+            self.assertEqual(client2._fetch('query', 1e18)['status'], 'empty')
+        self.assertEqual(client2._protocol, '2024-11-05')
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

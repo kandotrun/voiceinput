@@ -67,6 +67,19 @@ def replacement_only(raw, new, terms):
         return False
 
 
+def _matches_request_id(candidate, request_id):
+    return (isinstance(candidate, dict)
+            and not isinstance(candidate.get('id'), bool)
+            and candidate.get('id') == request_id)
+
+
+def _parse_sse_json(data_lines):
+    try:
+        return json.loads('\n'.join(data_lines))
+    except json.JSONDecodeError:
+        return None
+
+
 class RecallClient:
     def __init__(self, env):
         self.enabled = str(env.get('HINDSIGHT_ENABLED', 'false')).lower() in ('1', 'true', 'yes', 'on')
@@ -159,7 +172,8 @@ class RecallClient:
             if request_id is None:
                 return {}
             # Read only until our response arrives; SSE connections need not close.
-            if 'text/event-stream' in response.headers.get('Content-Type', ''):
+            content_type = (response.headers.get('Content-Type') or '').lower()
+            if 'text/event-stream' in content_type:
                 data_lines = []
                 count = 0
                 message = None
@@ -171,13 +185,13 @@ class RecallClient:
                     if line.startswith('data:'):
                         data_lines.append(line[5:].lstrip())
                     elif not line and data_lines:
-                        candidate = json.loads('\n'.join(data_lines)); data_lines = []
-                        if isinstance(candidate, dict) and candidate.get('id') == request_id:
+                        candidate = _parse_sse_json(data_lines); data_lines = []
+                        if _matches_request_id(candidate, request_id):
                             message = candidate
                             break
                 if message is None and data_lines:
-                    candidate = json.loads('\n'.join(data_lines))
-                    if isinstance(candidate, dict) and candidate.get('id') == request_id:
+                    candidate = _parse_sse_json(data_lines)
+                    if _matches_request_id(candidate, request_id):
                         message = candidate
                 if message is None:
                     raise ValueError('missing MCP response')
@@ -186,7 +200,9 @@ class RecallClient:
                 if len(body) > 256000:
                     raise ValueError('oversize MCP response')
                 message = json.loads(body)
-            if not isinstance(message, dict) or message.get('error') or message.get('id') != request_id:
+            if (not _matches_request_id(message, request_id)
+                    or message.get('error')
+                    or not isinstance(message.get('result'), dict)):
                 raise ValueError('MCP error')
             return message['result']
 
@@ -194,7 +210,9 @@ class RecallClient:
         if not self._session:
             result = self._rpc('initialize', {'protocolVersion': self._protocol, 'capabilities': {},
                 'clientInfo': {'name': 'kan-transcribe-endpoint', 'version': '2.0.0'}}, deadline)
-            self._protocol = result.get('protocolVersion', self._protocol)
+            protocol = result.get('protocolVersion')
+            if isinstance(protocol, str) and protocol:
+                self._protocol = protocol
             self._rpc('notifications/initialized', {}, deadline, request_id=None)
         tool = self._rpc('tools/call', {'name': 'recall', 'arguments': {
             'query': query, 'budget': self.budget, 'max_tokens': self.max_tokens}}, deadline, request_id=2)
@@ -203,7 +221,8 @@ class RecallClient:
         payload = tool.get('structuredContent')
         if not isinstance(payload, dict) or 'results' not in payload:
             payload = None
-            for block in tool.get('content', []):
+            content = tool.get('content')
+            for block in content if isinstance(content, list) else ():
                 if isinstance(block, dict) and block.get('type') == 'text' and isinstance(block.get('text'), str):
                     try:
                         parsed = json.loads(block['text'])
