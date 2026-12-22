@@ -76,7 +76,7 @@ def _matches_request_id(candidate, request_id):
 def _parse_sse_json(data_lines):
     try:
         return json.loads('\n'.join(data_lines))
-    except json.JSONDecodeError:
+    except (ValueError, RecursionError):
         return None
 
 
@@ -201,7 +201,8 @@ class RecallClient:
                     raise ValueError('oversize MCP response')
                 message = json.loads(body)
             if (not _matches_request_id(message, request_id)
-                    or message.get('error')
+                    or message.get('jsonrpc') != '2.0'
+                    or 'error' in message
                     or not isinstance(message.get('result'), dict)):
                 raise ValueError('MCP error')
             return message['result']

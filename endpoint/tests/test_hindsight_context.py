@@ -100,6 +100,8 @@ class HindsightContextUnitTests(unittest.TestCase):
         client = RecallClient({'HINDSIGHT_ENABLED': 'true'})
         for payload in (
             {'jsonrpc': '2.0', 'id': True, 'result': {'ok': True}},
+            {'jsonrpc': '1.0', 'id': 1, 'result': {'ok': True}},
+            {'jsonrpc': '2.0', 'id': 1, 'error': {}, 'result': {'ok': True}},
             {'jsonrpc': '2.0', 'id': 1, 'result': None},
             {'jsonrpc': '2.0', 'id': 1, 'result': ['not-a-dict']},
             {'jsonrpc': '2.0', 'id': 1},
