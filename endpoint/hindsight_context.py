@@ -69,7 +69,10 @@ def replacement_only(raw, new, terms):
 
 
 def _matches_request_id(candidate, request_id):
+    # Server-initiated requests (e.g. ping) carry both `id` and `method`; their
+    # ids live in the server's namespace and must never satisfy our request.
     return (isinstance(candidate, dict)
+            and 'method' not in candidate
             and not isinstance(candidate.get('id'), bool)
             and candidate.get('id') == request_id)
 

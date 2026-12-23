@@ -68,40 +68,6 @@ class HindsightContextUnitTests(unittest.TestCase):
             result = client._rpc('initialize', {}, 1e18, 1)
         self.assertEqual(result, {'protocolVersion': '2024-11-05'})
 
-    def test_rpc_sse_skips_deeply_nested_json_recursion_error(self):
-        client = RecallClient({'HINDSIGHT_ENABLED': 'true'})
-        nested = (b'[' * 2000) + (b']' * 2000)
-        target = json.dumps({'jsonrpc': '2.0', 'id': 1, 'result': {'ok': True}}).encode()
-        resp = _StreamResponse([
-            b'data: ' + nested + b'\n',
-            b'\n',
-            b'data: ' + target + b'\n',
-            b'\n',
-        ])
-        with patch('urllib.request.OpenerDirector.open', return_value=resp):
-            self.assertEqual(client._rpc('initialize', {}, 1e18, 1), {'ok': True})
-
-    def test_rpc_sse_bounds_single_line_and_cumulative_readline_size(self):
-        client = RecallClient({'HINDSIGHT_ENABLED': 'true'})
-        huge_unterminated = _StreamResponse([b'data: ' + b'a' * (MAX_MCP_RESPONSE_BYTES + 100000)])
-        with patch('urllib.request.OpenerDirector.open', return_value=huge_unterminated):
-            with self.assertRaisesRegex(ValueError, 'oversize MCP response'):
-                client._rpc('initialize', {}, 1e18, 1)
-        self.assertEqual(huge_unterminated.readline_sizes, [MAX_MCP_RESPONSE_BYTES + 1])
-        self.assertEqual(huge_unterminated.bytes_read, MAX_MCP_RESPONSE_BYTES + 1)
-
-        first_line = b'event: keepalive\n'
-        second_unterminated = b'data: ' + b'b' * (MAX_MCP_RESPONSE_BYTES + 50000)
-        cumulative = _StreamResponse([first_line, second_unterminated])
-        with patch('urllib.request.OpenerDirector.open', return_value=cumulative):
-            with self.assertRaisesRegex(ValueError, 'oversize MCP response'):
-                client._rpc('initialize', {}, 1e18, 1)
-        self.assertEqual(
-            cumulative.readline_sizes,
-            [MAX_MCP_RESPONSE_BYTES + 1, MAX_MCP_RESPONSE_BYTES - len(first_line) + 1],
-        )
-        self.assertEqual(cumulative.bytes_read, MAX_MCP_RESPONSE_BYTES + 1)
-
     def test_rpc_ignores_non_object_sse_events_and_rejects_non_object_json_reply(self):
         client = RecallClient({'HINDSIGHT_ENABLED': 'true'})
         target = json.dumps({'jsonrpc': '2.0', 'id': 2, 'result': {'ok': True}}).encode()
@@ -169,6 +135,30 @@ class HindsightContextUnitTests(unittest.TestCase):
             [MAX_MCP_RESPONSE_BYTES + 1, MAX_MCP_RESPONSE_BYTES - len(first_line) + 1],
         )
         self.assertEqual(cumulative.bytes_read, MAX_MCP_RESPONSE_BYTES + 1)
+
+    def test_rpc_sse_ignores_server_initiated_requests_with_colliding_ids(self):
+        client = RecallClient({'HINDSIGHT_ENABLED': 'true'})
+        ping = json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}).encode()
+        target = json.dumps({'jsonrpc': '2.0', 'id': 1, 'result': {'ok': True}}).encode()
+        resp = _StreamResponse([
+            b'data: ' + ping + b'\n',
+            b'\n',
+            b'data: ' + target + b'\n',
+            b'\n',
+        ])
+        with patch('urllib.request.OpenerDirector.open', return_value=resp):
+            self.assertEqual(client._rpc('initialize', {}, 1e18, 1), {'ok': True})
+
+        only_request = _StreamResponse([b'data: ' + ping + b'\n', b'\n'])
+        with patch('urllib.request.OpenerDirector.open', return_value=only_request):
+            with self.assertRaisesRegex(ValueError, 'missing MCP response'):
+                client._rpc('initialize', {}, 1e18, 1)
+
+        plain = _StreamResponse([], content_type='application/json',
+                                body=json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}).encode())
+        with patch('urllib.request.OpenerDirector.open', return_value=plain):
+            with self.assertRaises(ValueError):
+                client._rpc('initialize', {}, 1e18, 1)
 
     def test_rpc_rejects_boolean_id_and_missing_or_non_object_result(self):
         client = RecallClient({'HINDSIGHT_ENABLED': 'true'})
